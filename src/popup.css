@@ -203,7 +203,7 @@ code { font-family: var(--mono); font-size: 11.5px; }
 }
 .link:hover { text-decoration: underline; }
 
-.segmented { display: flex; gap: 16px; margin-bottom: 6px; }
+.segmented { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-bottom: 6px; }
 .segmented label { display: flex; align-items: center; gap: 6px; font-weight: 400; cursor: pointer; }
 
 .check { display: flex; gap: 8px; align-items: flex-start; cursor: pointer; }

@@ -1,5 +1,6 @@
 // Shared by the popup and the service worker.
-// A rule as stored: { id, on, sites, mode: "set" | "remove", referer, externalOnly, allRequests }
+// A rule as stored: { id, on, sites, mode: "set" | "remove" | "home", referer, externalOnly, allRequests }
+// "home" sends the site's own home page (https://example.com/) as the referer.
 
 // ponytail: explicit list, newer enum values (webtransport, webbundle) would reject the whole update on old Chrome
 const ALL_TYPES = ["main_frame", "sub_frame", "stylesheet", "script", "image", "font",
@@ -39,6 +40,7 @@ export function normalizeReferer(value) {
     }
 }
 
+// One user rule -> one or more DNR rules (without ids, apply() numbers them).
 export function toDnr(rule, index, all) {
     const sites = parseSites(rule.sites);
     const condition = { resourceTypes: rule.allRequests ? ALL_TYPES : ["main_frame"] };
@@ -46,14 +48,30 @@ export function toDnr(rule, index, all) {
     if (sites.urlFilter) condition.urlFilter = sites.urlFilter;
     if (rule.externalOnly) condition.domainType = "thirdParty";
 
-    const header = rule.mode === "remove"
-        ? { header: "referer", operation: "remove" }
-        : { header: "referer", operation: "set", value: normalizeReferer(rule.referer) };
-
     // Site-specific rules beat "all sites" rules; otherwise the higher rule in the list wins.
     const priority = (sites.all ? 1 : 2) * all.length - index;
+    const dnr = (header, extra = {}) => ({
+        priority,
+        action: { type: "modifyHeaders", requestHeaders: [header] },
+        condition: { ...condition, ...extra },
+    });
 
-    return { id: index + 1, priority, action: { type: "modifyHeaders", requestHeaders: [header] }, condition };
+    if (rule.mode === "remove") return [dnr({ header: "referer", operation: "remove" })];
+    if (rule.mode !== "home") return [dnr({ header: "referer", operation: "set", value: normalizeReferer(rule.referer) })];
+
+    // DNR header values are fixed strings, so each domain needs its own rule, per scheme.
+    if (!sites.domains) throw new Error("\"Home page of the site\" needs a list of domains, not all sites or a URL pattern.");
+    // requestDomains also matches subdomains, and these rules share one priority: leave a listed
+    // subdomain (shop.a.com) to its own rule, or which home page it gets would be up to Chrome.
+    const nested = (domain) => sites.domains.filter(d => d.endsWith("." + domain));
+    return sites.domains.flatMap(domain => ["https", "http"].map(scheme => dnr(
+        { header: "referer", operation: "set", value: new URL(`${scheme}://${domain}/`).href },
+        {
+            requestDomains: [domain],
+            urlFilter: `|${scheme}://`,
+            ...(nested(domain).length && { excludedRequestDomains: nested(domain) }),
+        },
+    )));
 }
 
 // Why Chrome can't apply this rule, or null if it can.
@@ -105,14 +123,17 @@ export async function loadRules() {
 const locked = (fn) => navigator.locks.request("rules", fn);
 
 async function apply(rules) {
+    const on = rules.filter(r => r.on);
     const active = [];
-    for (const r of rules.filter(r => r.on)) {
-        try { active.push(toDnr(r, active.length, rules.filter(r => r.on))); }
+    let count = 0;
+    for (const r of on) {
+        try { active.push(...toDnr(r, count, on)); count++; }
         catch (err) { console.error("Skipping invalid rule", r, err); } // one bad stored rule must not drop the rest
     }
+    active.forEach((r, i) => { r.id = i + 1; });
     const old = await chrome.declarativeNetRequest.getSessionRules();
     await chrome.declarativeNetRequest.updateSessionRules({ removeRuleIds: old.map(r => r.id), addRules: active });
-    await chrome.action.setBadgeText({ text: active.length ? String(active.length) : "" });
+    await chrome.action.setBadgeText({ text: count ? String(count) : "" }); // user rules, not DNR rules
 }
 
 // Apply first so a rule Chrome rejects is never stored as if it were active.

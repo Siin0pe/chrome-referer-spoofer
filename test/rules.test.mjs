@@ -19,8 +19,8 @@ const rules = [
     { on: true, sites: "", mode: "set", referer: "https://g.com/", externalOnly: true, allRequests: false },
     { on: true, sites: "a.com", mode: "remove", referer: "", externalOnly: false, allRequests: true },
 ];
-const dnr = rules.map(toDnr);
-assert.deepEqual(dnr.map(r => r.id), [1, 2]);
+const dnr = rules.map(toDnr).flat();
+assert.equal(dnr.length, 2, "set and remove rules are one DNR rule each");
 assert.ok(dnr[1].priority > dnr[0].priority, "site rule beats global rule");
 assert.ok(dnr.every(r => r.priority >= 1));
 assert.equal(dnr[0].condition.domainType, "thirdParty");
@@ -28,6 +28,31 @@ assert.deepEqual(dnr[0].condition.resourceTypes, ["main_frame"]);
 assert.deepEqual(dnr[1].action.requestHeaders, [{ header: "referer", operation: "remove" }]);
 assert.deepEqual(dnr[1].condition.requestDomains, ["a.com"]);
 assert.ok(dnr[1].condition.resourceTypes.includes("xmlhttprequest"));
+
+// "home": each listed domain gets its own home page as referer, on http and https
+{
+    const home = { on: true, sites: "a.com, b.org", mode: "home", referer: "", externalOnly: true, allRequests: false };
+    const out = toDnr(home, 0, [home]);
+    assert.deepEqual(out.map(r => [r.condition.requestDomains, r.condition.urlFilter, r.action.requestHeaders[0].value]), [
+        [["a.com"], "|https://", "https://a.com/"],
+        [["a.com"], "|http://", "http://a.com/"],
+        [["b.org"], "|https://", "https://b.org/"],
+        [["b.org"], "|http://", "http://b.org/"],
+    ]);
+    assert.ok(out.every(r => r.condition.domainType === "thirdParty" && r.priority === out[0].priority));
+    assert.deepEqual(toDnr({ ...home, sites: "bücher.de" }, 0, [home])[0].action.requestHeaders[0].value, "https://xn--bcher-kva.de/");
+    assert.ok(out.every(r => !("excludedRequestDomains" in r.condition)));
+    // a listed subdomain is left to its own rule
+    const nested = toDnr({ ...home, sites: "a.com, shop.a.com, xa.com" }, 0, [home]);
+    assert.deepEqual(nested.map(r => [r.condition.requestDomains[0], r.condition.excludedRequestDomains]), [
+        ["a.com", ["shop.a.com"]], ["a.com", ["shop.a.com"]],
+        ["shop.a.com", undefined], ["shop.a.com", undefined],
+        ["xa.com", undefined], ["xa.com", undefined],
+    ]);
+}
+assert.match(ruleProblem({ sites: "", mode: "home", referer: "" }), /list of domains/);
+assert.match(ruleProblem({ sites: "a.com/shop/*", mode: "home", referer: "" }), /list of domains/);
+assert.equal(ruleProblem({ sites: "a.com", mode: "home", referer: "" }), null);
 
 // ruleProblem: what the popup shows for a rule Chrome will never get
 assert.equal(ruleProblem({ sites: "", mode: "set", referer: "https://g.com/" }), null);
@@ -88,6 +113,15 @@ const onRule = { id: "r", on: true, sites: "", mode: "set", referer: "https://g.
     await restoreSession();
     assert.deepEqual(chrome.storage.local.data.rules.map(r => r.on), [true]);
     assert.deepEqual(dnr.session[0].action.requestHeaders[0].value, "https://g.com/");
+}
+{ // a home rule expands to several DNR rules: ids stay unique, the badge counts user rules
+    const home = { id: "h", on: true, sites: "a.com, b.com", mode: "home", referer: "", externalOnly: false, allRequests: false };
+    const dnr = fakeBrowser({ rules: [onRule, home], keepAfterRestart: true });
+    let badge;
+    chrome.action.setBadgeText = async ({ text }) => { badge = text; };
+    await restoreSession();
+    assert.deepEqual(dnr.session.map(r => r.id), [1, 2, 3, 4, 5]);
+    assert.equal(badge, "2");
 }
 { // a later call in the same session (worker wake-up, popup open) must not switch off what the user just turned on
     fakeBrowser({ rules: [onRule] });
