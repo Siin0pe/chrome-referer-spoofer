@@ -33,7 +33,9 @@ function render() {
         li.classList.toggle("off", !rule.on);
         const target = describeSites(rule.sites);
         li.querySelector(".target").textContent = target;
-        li.querySelector(".value").textContent = rule.mode === "remove" ? "(removed)" : rule.referer;
+        li.querySelector(".value").textContent = rule.mode === "remove" ? "(removed)"
+            : rule.mode === "home" ? "home page of the site"
+            : rule.referer;
         const flags = [rule.externalOnly && "links from other sites only", rule.allRequests && "all requests"].filter(Boolean);
         li.querySelector(".flags").textContent = flags.join(", ");
         li.querySelector(".flags").hidden = !flags.length;
@@ -134,8 +136,7 @@ function showError(id, msg) {
 }
 
 function syncModeUI() {
-    const remove = form.mode.value === "remove";
-    $("referer").disabled = remove;
+    $("referer").disabled = form.mode.value !== "set";
 }
 
 function openEditor(id) {
@@ -171,8 +172,9 @@ form.addEventListener("submit", async (e) => {
         allRequests: $("allRequests").checked
     };
     try {
-        parseSites(fields.sites);
         if (fields.mode === "set") fields.referer = normalizeReferer(fields.referer);
+        const problem = ruleProblem(fields);
+        if (problem) throw new Error(problem);
     } catch (err) {
         showError("formError", err.message);
         return;

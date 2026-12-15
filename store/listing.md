@@ -21,6 +21,7 @@ Both show the same rules, so you can switch at any time.
 What you can do
 • Set a custom Referer header for all websites in one click
 • Use a different referer for each website: domains, subdomains or URL patterns such as example.com/shop/*
+• Send each site its own home page as referer, as if the visitor came from its main page
 • Remove the Referer header entirely (strip referrer) on the sites you pick
 • Spoof the referer only on links coming from another site, so links inside the same site keep their real referer
 • Apply the referer to the page only, or also to iframes, images, scripts, fetch and XHR API calls

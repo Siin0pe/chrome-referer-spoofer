@@ -10,7 +10,7 @@
 
 - **Simple or advanced**: Simple mode is one referer for all sites and one button. Advanced mode is the full rule list. Both show the same rules, so you can switch at any time.
 - **Per-site referers**: one rule per domain, subdomain or URL pattern (`example.com/shop/*`), plus an optional rule for all sites. A site rule beats the all-sites rule; otherwise the higher rule in the list wins.
-- **Set or remove**: send a custom referer URL, or strip the Referer header completely.
+- **Set, home page or remove**: send a custom referer URL, send the site's own home page (`https://example.com/` for `example.com`, as if you came from its main page), or strip the Referer header completely.
 - **Links from other sites only**: links inside the same site keep their real referer (same registrable domain, so `www.example.com` and `shop.example.com` count as the same site).
 - **Page only or every request**: by default only the page itself gets the new referer. Turn on "Also iframes, images, scripts and API calls" to cover sub-resources, `fetch` and XHR.
 - **On/off per rule**, and the active tab reloads after each change.
@@ -42,7 +42,7 @@ Simple mode edits your first all-sites rule that sends a URL. If rules from Adva
 
 1. Click the **Referer Spoofer** icon and pick **Advanced**.
 2. Click **Add rule**. Leave **Sites** empty for all sites, or enter domains (comma separated) or one URL pattern. **Use this site** fills in the current tab's domain.
-3. Choose **Send this URL** and type the referer, or **Remove it**.
+3. Choose **Send this URL** and type the referer, **Home page of the site** (needs a list of domains), or **Remove it**.
 4. Click **Save and reload tab**. The toolbar badge shows how many rules are on.
 
 ## Permissions
