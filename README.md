@@ -63,6 +63,6 @@ Rules are stored in `chrome.storage.local` and mirrored as declarativeNetRequest
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+Apache-2.0. See [LICENSE](LICENSE).
 
 Use responsibly and in line with each website's terms of service.
