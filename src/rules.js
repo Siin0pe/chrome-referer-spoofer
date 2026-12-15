@@ -61,9 +61,16 @@ export function toDnr(rule, index, all) {
 
     // DNR header values are fixed strings, so each domain needs its own rule, per scheme.
     if (!sites.domains) throw new Error("\"Home page of the site\" needs a list of domains, not all sites or a URL pattern.");
+    // requestDomains also matches subdomains, and these rules share one priority: leave a listed
+    // subdomain (shop.a.com) to its own rule, or which home page it gets would be up to Chrome.
+    const nested = (domain) => sites.domains.filter(d => d.endsWith("." + domain));
     return sites.domains.flatMap(domain => ["https", "http"].map(scheme => dnr(
         { header: "referer", operation: "set", value: new URL(`${scheme}://${domain}/`).href },
-        { requestDomains: [domain], urlFilter: `|${scheme}://` },
+        {
+            requestDomains: [domain],
+            urlFilter: `|${scheme}://`,
+            ...(nested(domain).length && { excludedRequestDomains: nested(domain) }),
+        },
     )));
 }
 

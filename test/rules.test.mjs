@@ -41,6 +41,14 @@ assert.ok(dnr[1].condition.resourceTypes.includes("xmlhttprequest"));
     ]);
     assert.ok(out.every(r => r.condition.domainType === "thirdParty" && r.priority === out[0].priority));
     assert.deepEqual(toDnr({ ...home, sites: "bücher.de" }, 0, [home])[0].action.requestHeaders[0].value, "https://xn--bcher-kva.de/");
+    assert.ok(out.every(r => !("excludedRequestDomains" in r.condition)));
+    // a listed subdomain is left to its own rule
+    const nested = toDnr({ ...home, sites: "a.com, shop.a.com, xa.com" }, 0, [home]);
+    assert.deepEqual(nested.map(r => [r.condition.requestDomains[0], r.condition.excludedRequestDomains]), [
+        ["a.com", ["shop.a.com"]], ["a.com", ["shop.a.com"]],
+        ["shop.a.com", undefined], ["shop.a.com", undefined],
+        ["xa.com", undefined], ["xa.com", undefined],
+    ]);
 }
 assert.match(ruleProblem({ sites: "", mode: "home", referer: "" }), /list of domains/);
 assert.match(ruleProblem({ sites: "a.com/shop/*", mode: "home", referer: "" }), /list of domains/);
